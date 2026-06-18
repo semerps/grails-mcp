@@ -1,0 +1,11 @@
+# Grails / build output
+/target/
+/web-app/WEB-INF/classes/
+*.log
+stacktrace.log
+
+# OS / editor
+.DS_Store
+
+# Claude Code local settings (machine-specific)
+.claude/settings.local.json
