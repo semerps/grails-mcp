@@ -2,6 +2,7 @@ import grails.plugin.mcp.config.McpConfig
 
 class GrailsMcpGrailsPlugin {
     def version = '0.1.0'
+    def group = 'com.sem'   // Maven groupId for the published artifact
     def grailsVersion = '2.5.6 > *'
     def title = 'Grails MCP Plugin'
     def author = 'Aydın ÖZTÜRK'
