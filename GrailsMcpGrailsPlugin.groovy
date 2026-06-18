@@ -4,8 +4,8 @@ class GrailsMcpGrailsPlugin {
     def version = '0.1.0'
     def grailsVersion = '2.5.6 > *'
     def title = 'Grails MCP Plugin'
-    def author = 'Project Team'
-    def authorEmail = ''
+    def author = 'Aydın ÖZTÜRK'
+    def authorEmail = 'aydin.ozturk@uzmar.net'
     def description = 'MCP Streamable HTTP server support for Grails 2.5.6 applications.'
     def documentation = ''
     def loadAfter = ['controllers', 'services', 'springSecurityCore']
