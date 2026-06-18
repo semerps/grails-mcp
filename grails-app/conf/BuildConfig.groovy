@@ -33,7 +33,19 @@ grails.project.dependency.resolution = {
     }
 
     plugins {
+        build ':release:3.1.2'      // adds maven-install / maven-deploy commands
         build ':tomcat:7.0.55.3'
         test ':spock:0.7'
     }
 }
+
+// --- Maven publishing ---------------------------------------------------------
+// Deploy with:  grails maven-deploy --repository=uzmar
+// Install to local ~/.m2 with:  grails maven-install
+// Repository ROOT only. Maven appends the groupId/artifactId/version path itself,
+// so with group 'com.sem' the artifact lands at:
+//   https://uzmar.tech/mvn/com/sem/grails-mcp/0.1.0/grails-mcp-0.1.0.zip
+// Do NOT commit credentials here — set the env vars below (or use ~/.grails/settings.groovy).
+grails.project.repos.uzmar.url      = "https://uzmar.tech/mvn/"
+grails.project.repos.uzmar.username = System.getenv('UZMAR_REPO_USER')
+grails.project.repos.uzmar.password = System.getenv('UZMAR_REPO_PASS')
