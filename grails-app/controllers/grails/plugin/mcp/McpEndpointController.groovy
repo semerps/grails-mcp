@@ -64,6 +64,14 @@ class McpEndpointController {
             return true
         }
         List<String> allowedOrigins = mcpConfig?.allowedOrigins ?: []
-        allowedOrigins.contains(origin)
+        if (allowedOrigins.contains(origin)) {
+            return true
+        }
+        isSameOrigin(origin)
+    }
+
+    private boolean isSameOrigin(String origin) {
+        String host = request.getHeader("Host")
+        host && origin.replaceFirst(/^https?:\/\//, "") == host
     }
 }
