@@ -37,8 +37,8 @@ POST /mcp
   │
   ├─ 1. HTTP metodu        GET/DELETE → 405 (SSE/oturum silme kapalı)
   │
-  ├─ 2. Origin kontrolü    Origin header varsa ve mcp.security.allowedOrigins
-  │                        listesinde değilse → 403   (DNS rebinding koruması)
+  ├─ 2. Origin kontrolü    Origin yoksa, same-origin (Origin = sunucunun Host'u)
+  │                        veya allowedOrigins'te ise → geçer; aksi halde → 403
   │
   ├─ 3. Kimlik doğrulama   McpAuthService.authenticate(request)
   │      (endpoint kapısı)  başarısız → 401  + { "error": "<sebep>" }
@@ -117,13 +117,13 @@ Tüm ayarlar `mcp { ... }` bloğunda tanımlanır. Hem `mcp.security.*` hem `mcp
 |---------|-----------|----------|
 | `mcp.enabled` | `true` | Eklenti etkin mi; kapalıysa tarama yapılmaz |
 | `mcp.endpoint` | `/mcp` | **Sabittir.** Hardening sonrası başka bir değer açılışta hata fırlatır |
-| `mcp.workspace` | `mcp` | Tanımların tarandığı kök klasör (`<app>/mcp`) |
+| `mcp.workspace` | `mcp` | Tanımların tarandığı kök klasör. Göreli verilirse şu kökler sırayla denenir ve `<kök>/<workspace>` **mevcut olan** ilki seçilir: `base.dir` → `user.dir` (run-app'te proje kökü) → servlet `getRealPath("/")` (deploy edilmiş WAR). Böylece `grails run-app`'te (forked dahil) proje kökündeki `mcp/` ekstra ayar olmadan bulunur. Mutlak yol verilirse (`/opt/mcp` gibi) doğrudan o kullanılır. |
 | `mcp.security.authRequired` | `true` | Endpoint kimlik doğrulama gerekli mi |
 | `mcp.security.allowBearerToken` | `true` | Oturum yoksa `Authorization: Bearer` kabul edilsin mi |
 | `mcp.security.tokenAuthenticatorBean` | `mcpTokenAuthenticator` | Bearer doğrulayan bean adı (host sağlar) |
 | `mcp.security.allowTokenSessionCreation` | `false` | Token ile HTTP oturumu oluşturulsun mu |
 | `mcp.security.allowChildPolicyWeakening` | `false` | Çocuk namespace, ebeveynin auth politikasını gevşetebilir mi |
-| `mcp.security.allowedOrigins` | `[]` | İzinli `Origin` değerleri (boşsa Origin'siz istekler serbest) |
+| `mcp.security.allowedOrigins` | `[]` | **Ek** (cross-origin) izinli `Origin` listesi. Same-origin (Origin = sunucunun `Host`'u) **her zaman** serbesttir ve Origin'siz istekler de serbesttir; bu liste yalnızca **farklı** bir origin'e izin vermek için gerekir. UI ile sunucu aynı origin'deyse boş bırakabilirsin. |
 | `mcp.scanner.failOnInvalidDefinition` | `true` | Hatalı DSL dosyasında tarama patlasın mı |
 | `mcp.scanner.reloadInDevelopment` | `true` | Dev'de `mcp/**/*.groovy` değişince yeniden tara |
 | `mcp.server.name` / `.version` / `.protocolVersion` | `grails-mcp` / `0.1.0` / `2025-06-18` | `initialize` yanıtındaki sunucu bilgisi |
@@ -431,7 +431,7 @@ curl -sS -X POST $BASE $H \
 | Bozuk JSON gövde | `'{"jsonrpc":"2.0",'` | mevcut: `-32603` · **Hardening sonrası: `-32700`** |
 | Boş/yalnızca boşluk gövde | `'   '` | mevcut: `-32603`/`-32602` · **Hardening sonrası: `-32700`** |
 | GET / DELETE | `-X GET $BASE` | HTTP `405` |
-| İzinsiz Origin | `-H 'Origin: https://evil'` | HTTP `403` (allowedOrigins boş değilse) |
+| Yabancı Origin | `-H 'Origin: https://evil.example'` (sunucunun Host'undan farklı ve listede yok) | HTTP `403` |
 
 Bozuk JSON örneği:
 ```bash
