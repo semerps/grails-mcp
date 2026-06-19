@@ -4,6 +4,11 @@
 *.log
 stacktrace.log
 
+# Packaged plugin artifacts (distributed via the Maven repo, not Git)
+/plugin.xml
+*.zip
+*.zip.sha1
+
 # OS / editor
 .DS_Store
 
