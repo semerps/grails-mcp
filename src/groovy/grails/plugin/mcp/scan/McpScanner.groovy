@@ -1,7 +1,9 @@
 package grails.plugin.mcp.scan
 
 import grails.plugin.mcp.definition.McpDefinition
+import groovy.util.logging.Slf4j
 
+@Slf4j
 class McpScanner {
     McpWorkspaceLocator workspaceLocator
     def dslParser
@@ -9,11 +11,12 @@ class McpScanner {
     def registry
     def mcpConfig
 
-    void scan() {
+    Map scan() {
         File root = workspaceLocator.workspaceRoot()
         if (!root.isDirectory()) {
             registry.replaceAll([], [], [], [])
-            return
+            log.warn("MCP workspace not found at ${root.path} — no tools/resources/prompts registered")
+            return [found: false, root: root.path, mcps: 0, tools: 0, resources: 0, prompts: 0]
         }
 
         def resolver = new McpNamespaceResolver(root)
@@ -63,6 +66,19 @@ class McpScanner {
         }
 
         registry.replaceAll(mcps.values(), tools, resources, prompts)
+
+        Map summary = [
+            found    : true,
+            root     : root.path,
+            mcps     : mcps.size(),
+            tools    : tools.size(),
+            resources: resources.size(),
+            prompts  : prompts.size()
+        ]
+        log.info("MCP workspace scanned at ${root.path}: " +
+            "${summary.mcps} namespace(s), ${summary.tools} tool(s), " +
+            "${summary.resources} resource(s), ${summary.prompts} prompt(s)")
+        summary
     }
 
     private static List<File> findMcpDirs(File root) {

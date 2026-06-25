@@ -11,7 +11,7 @@ by dropping small Groovy DSL files into your app's `mcp/` folder; the plugin sca
 registry, and serves them over `/mcp`.
 
 - **Group / artifact:** `com.sem:grails-mcp`
-- **Version:** `0.1.1`
+- **Version:** `0.1.2`
 - **Grails:** `2.5.6 > *` · **Java:** 8 · **Container:** Tomcat
 - **Source:** https://github.com/semerps/grails-mcp
 
@@ -65,7 +65,7 @@ grails.project.dependency.resolution = {
 
     plugins {
         // ...your other plugins...
-        compile "com.sem:grails-mcp:0.1.1"
+        compile "com.sem:grails-mcp:0.1.2"
     }
 }
 ```
@@ -241,7 +241,7 @@ All settings live under an `mcp { ... }` block in `grails-app/conf/Config.groovy
 |-----|---------|-------------|
 | `mcp.enabled` | `true` | Whether the plugin is active (no scanning when disabled) |
 | `mcp.endpoint` | `/mcp` | Endpoint path (fixed) |
-| `mcp.workspace` | `mcp` | Root folder scanned for definitions |
+| `mcp.workspace` | `mcp` | Root folder scanned for definitions. A `-Dmcp.workspace=...` JVM system property overrides this — use an absolute path (e.g. `/srv/app/mcp`) to point outside the WAR so it survives Tomcat redeploys |
 | `mcp.security.authRequired` | `true` | Whether endpoint authentication is required |
 | `mcp.security.allowBearerToken` | `true` | Accept `Authorization: Bearer` when no session exists |
 | `mcp.security.tokenAuthenticatorBean` | `mcpTokenAuthenticator` | Host-provided bean that validates Bearer tokens |
@@ -306,7 +306,7 @@ grails maven-deploy --repository=uzmar
 With group `com.sem`, the artifact lands at:
 
 ```text
-https://uzmar.tech/mvn/com/sem/grails-mcp/0.1.1/grails-mcp-0.1.1.zip
+https://uzmar.tech/mvn/com/sem/grails-mcp/0.1.2/grails-mcp-0.1.2.zip
 ```
 
 The repository root URL and credentials are configured in `BuildConfig.groovy` (the

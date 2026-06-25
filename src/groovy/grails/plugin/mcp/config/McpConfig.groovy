@@ -16,7 +16,9 @@ class McpConfig {
     }
 
     String getWorkspace() {
-        value('mcp.workspace', 'mcp') as String
+        // A -D system property wins so a deployment can point at a workspace
+        // outside the WAR without editing the host app's Config.groovy.
+        System.getProperty('mcp.workspace') ?: (value('mcp.workspace', 'mcp') as String)
     }
 
     boolean getAuthRequired() {

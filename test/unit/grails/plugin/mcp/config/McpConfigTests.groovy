@@ -56,4 +56,24 @@ class McpConfigTests extends GroovyTestCase {
         assert config.serverName == 'custom-server'
         assert config.protocolVersion == '2026-01-01'
     }
+
+    void testSystemPropertyOverridesWorkspace() {
+        String previous = System.getProperty('mcp.workspace')
+        System.setProperty('mcp.workspace', '/srv/sem/mcp')
+        try {
+            // -D system property wins over an explicit config value
+            def configured = new McpConfig([mcp: [workspace: 'config-workspace']])
+            assert configured.workspace == '/srv/sem/mcp'
+
+            // ...and applies when config says nothing
+            def empty = new McpConfig([:])
+            assert empty.workspace == '/srv/sem/mcp'
+        } finally {
+            if (previous == null) {
+                System.clearProperty('mcp.workspace')
+            } else {
+                System.setProperty('mcp.workspace', previous)
+            }
+        }
+    }
 }

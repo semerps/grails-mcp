@@ -95,6 +95,65 @@ tool {
         assert registry.getTool("customer.search").inputSchema.required == ["query"]
     }
 
+    void testScanReturnsSummaryWithCounts() {
+        write("mcp/customer/Mcp.groovy", '''
+mcp {
+    name = "customer"
+}
+''')
+        write("mcp/customer/tools/CustomerSearchTool.groovy", '''
+tool {
+    name = "customer.search"
+    execute { ctx, args -> return [ok: true] }
+}
+''')
+
+        def registry = new McpRegistry()
+        def locator = new McpWorkspaceLocator() {
+            File workspaceRoot() {
+                new File(root, "mcp")
+            }
+        }
+        def scanner = new McpScanner(
+            workspaceLocator: locator,
+            dslParser: new McpDslParser(),
+            registry: registry,
+            mcpConfig: new McpConfig([:])
+        )
+
+        def summary = scanner.scan()
+
+        assert summary.found
+        assert summary.mcps == 1
+        assert summary.tools == 1
+        assert summary.resources == 0
+        assert summary.prompts == 0
+        assert summary.root.endsWith("mcp")
+    }
+
+    void testScanReturnsEmptySummaryWhenWorkspaceMissing() {
+        def registry = new McpRegistry()
+        def locator = new McpWorkspaceLocator() {
+            File workspaceRoot() {
+                new File(root, "does-not-exist")
+            }
+        }
+        def scanner = new McpScanner(
+            workspaceLocator: locator,
+            dslParser: new McpDslParser(),
+            registry: registry,
+            mcpConfig: new McpConfig([:])
+        )
+
+        def summary = scanner.scan()
+
+        assert !summary.found
+        assert summary.mcps == 0
+        assert summary.tools == 0
+        assert summary.resources == 0
+        assert summary.prompts == 0
+    }
+
     private File write(String path, String text) {
         File file = new File(root, path)
         file.parentFile.mkdirs()
