@@ -11,7 +11,7 @@ by dropping small Groovy DSL files into your app's `mcp/` folder; the plugin sca
 registry, and serves them over `/mcp`.
 
 - **Group / artifact:** `com.sem:grails-mcp`
-- **Version:** `0.1.2`
+- **Version:** `0.2.0`
 - **Grails:** `2.5.6 > *` · **Java:** 8 · **Container:** Tomcat
 - **Source:** https://github.com/semerps/grails-mcp
 
@@ -26,8 +26,10 @@ registry, and serves them over `/mcp`.
 - **Bridge to your business services** — execution closures receive an `McpExecutionContext` with
   `ctx.bean("yourService")`, the current `request`/`session` and the authenticated user, so an agent
   can drive your existing services and domain logic directly.
-- **Two-layer security** — an endpoint authentication gate (Spring Security session *or* Bearer
-  token) plus per-operation role authorization (`auth { roles = [...] }`).
+- **Layered security** — an endpoint authentication gate (Spring Security session *or* Bearer
+  token), role-based filtering of `tools/list`/`resources/list`/`prompts/list` results, and
+  per-operation role authorization enforced on `tools/call`/`resources/read`/`prompts/get`
+  (`auth { roles = [...] }`).
 - **Scaffolding commands** to generate namespaces, tools, resources and prompts.
 - **Hot reload in development** — changes under `mcp/**/*.groovy` are re-scanned automatically.
 
@@ -65,7 +67,7 @@ grails.project.dependency.resolution = {
 
     plugins {
         // ...your other plugins...
-        compile "com.sem:grails-mcp:0.1.2"
+        compile "com.sem:grails-mcp:0.2.0"
     }
 }
 ```
@@ -256,12 +258,16 @@ All settings live under an `mcp { ... }` block in `grails-app/conf/Config.groovy
 
 ## Authentication & authorization
 
-There are **two independent security gates**:
+There are **three independent enforcement points**:
 
-| Gate | Where | Controlled by | On failure |
+| Point | Where | Controlled by | On failure / effect |
 |------|-------|---------------|------------|
 | **Endpoint authentication** | Controller + `McpAuthService` | `mcp.security.authRequired` | HTTP `401` |
-| **Per-operation authorization** | each executor → `McpAuthorizationService` | the operation's `auth { required, roles }` | JSON-RPC `-32003` (FORBIDDEN) |
+| **List filtering** | `McpProtocolHandler` (`tools/list`, `resources/list`, `prompts/list`) → `McpAuthorizationService.isAuthorized` | the operation's `auth { required, roles }` | An item the caller isn't authorized for is silently **omitted from the list** — no error is raised |
+| **Per-operation authorization (on invocation)** | each executor (`tools/call`, `resources/read`, `prompts/get`) → `McpAuthorizationService.check` | the operation's `auth { required, roles }` | JSON-RPC `-32003` (FORBIDDEN) |
+
+`initialize` sits outside all three — it requires no authentication and never returns a catalogue
+of tools/resources/prompts, so there is nothing for it to filter or authorize.
 
 Endpoint authentication order: an existing **Spring Security session** is tried first; if there is
 none and `allowBearerToken = true`, an `Authorization: Bearer <token>` header is validated by the
@@ -289,6 +295,18 @@ beans = {
 
 Per-operation authorization: an operation with `authRequired = true` requires an authenticated user
 whose authorities contain **all** of the operation's `effectiveRoles` (inherited roles + its own).
+List filtering and invocation-time authorization evaluate the exact same rule — list filtering just
+checks it non-throwing (`isAuthorized`) to decide what to include in `*/list` results, while
+invocation enforces it (`check`) and throws `-32003` on denial.
+
+> **Migration note (0.2.0):** a namespace-level `auth { required = false }` does **not**
+> automatically make that namespace's tools/resources/prompts `authRequired = false` —
+> `authRequired` defaults to `true` per operation and, unlike `roles`, is not inherited from the
+> namespace. If a deployment relied on a namespace-level `required = false` to make `tools/list`
+> show everything to anonymous callers, it will now see an empty or partial list after upgrading to
+> 0.2.0 unless each individual tool/resource/prompt also sets `auth { required = false }` itself.
+> This matches how `tools/call` already behaved — it's the most likely "upgrading to 0.2.0 broke my
+> dev setup" surprise, so watch for it.
 
 ---
 
@@ -306,7 +324,7 @@ grails maven-deploy --repository=uzmar
 With group `com.sem`, the artifact lands at:
 
 ```text
-https://uzmar.tech/mvn/com/sem/grails-mcp/0.1.2/grails-mcp-0.1.2.zip
+https://uzmar.tech/mvn/com/sem/grails-mcp/0.2.0/grails-mcp-0.2.0.zip
 ```
 
 The repository root URL and credentials are configured in `BuildConfig.groovy` (the

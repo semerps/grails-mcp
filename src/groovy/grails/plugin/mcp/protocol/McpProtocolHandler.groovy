@@ -2,7 +2,9 @@ package grails.plugin.mcp.protocol
 
 import groovy.json.JsonBuilder
 import groovy.json.JsonSlurper
+import groovy.util.logging.Slf4j
 
+@Slf4j
 class McpProtocolHandler {
     def registry
     def mcpConfig
@@ -48,9 +50,12 @@ class McpProtocolHandler {
                     ]
                 ]
             case "tools/list":
-                return [tools: registry.listTools()
-                    .findAll { authorizationService.isAuthorized(ctx?.authentication, it) }
-                    .collect { tool ->
+                def allTools = registry.listTools()
+                def authorizedTools = allTools.findAll { authorizationService.isAuthorized(ctx?.authentication, it) }
+                if (log.debugEnabled && authorizedTools.size() != allTools.size()) {
+                    log.debug("tools/list: filtered out ${allTools.size() - authorizedTools.size()} of ${allTools.size()} tool(s) not authorized for caller")
+                }
+                return [tools: authorizedTools.collect { tool ->
                         [
                             name: tool.name,
                             title: tool.title,
@@ -65,9 +70,12 @@ class McpProtocolHandler {
                 }
                 return toolExecutor.call(tool, ctx, params.arguments instanceof Map ? params.arguments : [:])
             case "resources/list":
-                return [resources: registry.listResources()
-                    .findAll { authorizationService.isAuthorized(ctx?.authentication, it) }
-                    .collect { resource ->
+                def allResources = registry.listResources()
+                def authorizedResources = allResources.findAll { authorizationService.isAuthorized(ctx?.authentication, it) }
+                if (log.debugEnabled && authorizedResources.size() != allResources.size()) {
+                    log.debug("resources/list: filtered out ${allResources.size() - authorizedResources.size()} of ${allResources.size()} resource(s) not authorized for caller")
+                }
+                return [resources: authorizedResources.collect { resource ->
                         [uri: resource.uri, name: resource.name, title: resource.title, description: resource.description]
                     }]
             case "resources/read":
@@ -82,9 +90,12 @@ class McpProtocolHandler {
                 readParams.remove("uri")
                 return resourceExecutor.read(resource, ctx, readParams)
             case "prompts/list":
-                return [prompts: registry.listPrompts()
-                    .findAll { authorizationService.isAuthorized(ctx?.authentication, it) }
-                    .collect { prompt ->
+                def allPrompts = registry.listPrompts()
+                def authorizedPrompts = allPrompts.findAll { authorizationService.isAuthorized(ctx?.authentication, it) }
+                if (log.debugEnabled && authorizedPrompts.size() != allPrompts.size()) {
+                    log.debug("prompts/list: filtered out ${allPrompts.size() - authorizedPrompts.size()} of ${allPrompts.size()} prompt(s) not authorized for caller")
+                }
+                return [prompts: authorizedPrompts.collect { prompt ->
                         [
                             name: prompt.name,
                             title: prompt.title,
