@@ -69,7 +69,8 @@ class GrailsMcpGrailsPlugin {
             mcpConfig: 'mcpConfig',
             toolExecutor: 'mcpToolExecutor',
             resourceExecutor: 'mcpResourceExecutor',
-            promptExecutor: 'mcpPromptExecutor'
+            promptExecutor: 'mcpPromptExecutor',
+            authorizationService: 'mcpAuthorizationService'
         ])
     }
 

@@ -9,6 +9,7 @@ class McpProtocolHandler {
     def toolExecutor
     def resourceExecutor
     def promptExecutor
+    def authorizationService
 
     String handle(String body, def ctx) {
         Object id = null
@@ -47,14 +48,16 @@ class McpProtocolHandler {
                     ]
                 ]
             case "tools/list":
-                return [tools: registry.listTools().collect { tool ->
-                    [
-                        name: tool.name,
-                        title: tool.title,
-                        description: tool.description,
-                        inputSchema: tool.inputSchema ?: [type: "object", properties: [:], required: [], additionalProperties: false]
-                    ]
-                }]
+                return [tools: registry.listTools()
+                    .findAll { authorizationService.isAuthorized(ctx?.authentication, it) }
+                    .collect { tool ->
+                        [
+                            name: tool.name,
+                            title: tool.title,
+                            description: tool.description,
+                            inputSchema: tool.inputSchema ?: [type: "object", properties: [:], required: [], additionalProperties: false]
+                        ]
+                    }]
             case "tools/call":
                 def tool = registry.getTool(params.name as String)
                 if (!tool) {
@@ -62,9 +65,11 @@ class McpProtocolHandler {
                 }
                 return toolExecutor.call(tool, ctx, params.arguments instanceof Map ? params.arguments : [:])
             case "resources/list":
-                return [resources: registry.listResources().collect { resource ->
-                    [uri: resource.uri, name: resource.name, title: resource.title, description: resource.description]
-                }]
+                return [resources: registry.listResources()
+                    .findAll { authorizationService.isAuthorized(ctx?.authentication, it) }
+                    .collect { resource ->
+                        [uri: resource.uri, name: resource.name, title: resource.title, description: resource.description]
+                    }]
             case "resources/read":
                 String uri = params.uri as String
                 def resource = registry.findResource(uri)
@@ -77,14 +82,16 @@ class McpProtocolHandler {
                 readParams.remove("uri")
                 return resourceExecutor.read(resource, ctx, readParams)
             case "prompts/list":
-                return [prompts: registry.listPrompts().collect { prompt ->
-                    [
-                        name: prompt.name,
-                        title: prompt.title,
-                        description: prompt.description,
-                        arguments: prompt.arguments.collect { [name: it.name, description: it.description, required: it.required] }
-                    ]
-                }]
+                return [prompts: registry.listPrompts()
+                    .findAll { authorizationService.isAuthorized(ctx?.authentication, it) }
+                    .collect { prompt ->
+                        [
+                            name: prompt.name,
+                            title: prompt.title,
+                            description: prompt.description,
+                            arguments: prompt.arguments.collect { [name: it.name, description: it.description, required: it.required] }
+                        ]
+                    }]
             case "prompts/get":
                 def prompt = registry.getPrompt(params.name as String)
                 if (!prompt) {
