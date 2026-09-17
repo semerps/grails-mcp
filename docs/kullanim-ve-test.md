@@ -54,14 +54,17 @@ POST /mcp
          finally: geçici güvenlik bağlamı temizlenir (bearer ise)
 ```
 
-**İki ayrı güvenlik kapısı olduğunu unutma — bu en sık karıştırılan nokta:**
+**Üç ayrı yetkilendirme noktası olduğunu unutma — bu en sık karıştırılan nokta:**
 
-| Kapı | Nerede | Neyle yönetilir | Başarısızlıkta |
+| Nokta | Nerede | Neyle yönetilir | Sonuç |
 |------|--------|-----------------|----------------|
-| **Endpoint kimlik doğrulama** | Controller + `McpAuthService` | `mcp.security.authRequired` | HTTP `401` |
-| **İşlem-bazlı yetkilendirme** | Her executor → `McpAuthorizationService.check` | İlgili `tool/resource/prompt`'un `auth { required, roles }` bloğu | JSON-RPC `-32003` (FORBIDDEN) |
+| **Endpoint kimlik doğrulama** | Controller + `McpAuthService` | `mcp.security.authRequired` | Başarısızlıkta HTTP `401` |
+| **Liste filtreleme** | `McpProtocolHandler` (`tools/list`, `resources/list`, `prompts/list`) → `McpAuthorizationService.isAuthorized` | İlgili `tool/resource/prompt`'un `auth { required, roles }` bloğu | Yetkisiz öğe listede **sessizce görünmez** — hata dönmez |
+| **İşlem-bazlı yetkilendirme (çağrı anında)** | Her executor (`tools/call`, `resources/read`, `prompts/get`) → `McpAuthorizationService.check` | İlgili `tool/resource/prompt`'un `auth { required, roles }` bloğu | Başarısızlıkta JSON-RPC `-32003` (FORBIDDEN) |
 
-Yani `mcp.security.authRequired = false` yapsan bile, çağırdığın **aracın kendisi** `auth { roles = ["ROLE_USER"] }` istiyorsa ve kimliğin yoksa çağrı `-32003` ile reddedilir. (Sadece `initialize` ve `*/list` metotları yetkilendirmeye girmez; çünkü registry'yi okurlar, executor çalıştırmazlar.)
+Yani `mcp.security.authRequired = false` yapsan bile, çağırdığın **aracın kendisi** `auth { roles = ["ROLE_USER"] }` istiyorsa ve kimliğin yoksa çağrı `-32003` ile reddedilir. `initialize` hâlâ hiçbir yetkilendirmeye girmez ve zaten herhangi bir katalog döndürmez. `tools/list`, `resources/list`, `prompts/list` ise kayıt defterini okur ama **artık çağıranın rolüne göre filtreler**: yetkisi olmayan bir tool/resource/prompt sonuç listesinde sessizce yer almaz — bu bir hata durumu değildir, sadece o öğe listeden düşer. Buna karşılık `tools/call`/`resources/read`/`prompts/get` hâlâ çağrı anında ayrıca yetkilendirme kontrolü yapar ve reddedilirse `-32003` fırlatır (bu davranış değişmedi).
+
+> **Geçiş notu (0.2.0):** Namespace düzeyinde `auth { required = false }` yazman, o namespace'in altındaki tool/resource/prompt'ların `authRequired`'ını **otomatik olarak `false` yapmaz**. `McpOperationDefinition.authRequired` her operasyon için ayrı ayrı `true` varsayılanıyla başlar ve `roles`'un aksine namespace'ten miras alınmaz (bkz. §5.2 — namespace'ten yalnızca `roles` → `inheritedRoles` olarak devralınır, `authRequired` devralınmaz). Yani önceden namespace'te `required = false` diyerek `tools/list`'in anonim çağıranlara her şeyi göstermesine güvenen bir kurulum, 0.2.0'a geçince **boş ya da eksik bir liste** görecektir — her tool/resource/prompt'un kendi `auth { required = false }`'ını ayrıca belirtmesi gerekir. Bu, `tools/call`'ın zaten önceden beri nasıl davrandığıyla tutarlıdır; sadece artık `*/list` de aynı kurala tabi olduğu için en olası "0.2.0'a geçince dev ortamım bozuldu" sürprizi budur.
 
 ### Bileşenler
 
@@ -343,6 +346,8 @@ tool {
 }
 ```
 
+> Not: Bu örnekte hem namespace'in `Mcp.groovy`'si hem de `PingTool.groovy`'nin kendisi ayrı ayrı `auth { required = false }` belirtiyor — bu tesadüf değil, zorunlu. `*/list` metotları genel olarak auth'suz değildir; `demo.ping`'in hem `tools/list`'te görünmesi hem de auth'suz çağrılabilmesi, **aracın kendi** `authRequired`'ının `false` olmasından kaynaklanır (bkz. §6'daki 0.2.0 geçiş notu). `PingTool.groovy`'deki `auth { required = false }` satırını kaldırırsan `demo.ping`, varsayılan `authRequired = true`'ya döner: `tools/list` çıktısından kaybolur ve çağrılırsa `-32003` alırsın — namespace'teki `required = false` bunu tek başına engellemez.
+
 **3) Çalıştır ve test et** (URL'deki context path'i kendi ortamına göre ayarla):
 
 ```bash
@@ -374,7 +379,7 @@ Beklenen `tools/call` sonucu (şekil):
 
 ## 8. Tam metot referansı ve örnek istekler
 
-Aşağıdaki örnekler paketteki `customer` tanımlarını kullanır. **`tools/call`, `resources/read`, `prompts/get`** çağrıları `ROLE_USER` gerektirir; bu yüzden kimlik doğrulanmış bir oturum/bearer ile (bkz. §6) ya da operasyonların `auth` bloğunu `required = false` yaparak test et. `initialize` ve `*/list` ise yetki istemez.
+Aşağıdaki örnekler paketteki `customer` tanımlarını kullanır. **`tools/call`, `resources/read`, `prompts/get`** çağrıları `ROLE_USER` gerektirir; bu yüzden kimlik doğrulanmış bir oturum/bearer ile (bkz. §6) ya da operasyonların `auth` bloğunu `required = false` yaparak test et. `initialize` her zaman yetkisiz çalışır ve zaten hiçbir katalog döndürmez. `tools/list`/`resources/list`/`prompts/list` kimliksiz de çağrılabilir, ama sonuçlarını çağıranın rolüne göre filtreler — `customer` tanımları `ROLE_USER` istediğinden, kimliksiz bir çağrıda bu öğeler listede **görünmeyebilir** (hata almazsın, sadece liste boş/eksik döner).
 
 ```bash
 BASE=http://localhost:8080/grails-mcp/mcp
